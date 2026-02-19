@@ -125,12 +125,72 @@ st.markdown("""
 
 # ── Helper Functions ──────────────────────────────────────────────────────────
 
-@st.cache_resource
+def _train_fresh_model():
+    """Train XGBoost pipeline from scratch using the current sklearn version."""
+    from sklearn.datasets import fetch_california_housing
+    from sklearn.model_selection import train_test_split
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.impute import SimpleImputer
+    from xgboost import XGBRegressor
+    import numpy as np
+    from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+    housing = fetch_california_housing(as_frame=True)
+    df = housing.frame
+    df.columns = FEATURE_NAMES + ["MedHouseVal"]
+
+    X = df[FEATURE_NAMES]
+    y = df["MedHouseVal"]
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42
+    )
+
+    pipeline = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler",  StandardScaler()),
+        ("model",   XGBRegressor(n_estimators=100, random_state=42, verbosity=0)),
+    ])
+    pipeline.fit(X_train, y_train)
+
+    # Save the freshly trained model & metrics
+    os.makedirs("models",    exist_ok=True)
+    os.makedirs("artifacts", exist_ok=True)
+    joblib.dump(pipeline, MODEL_PATH)
+
+    y_pred = pipeline.predict(X_test)
+    metrics = {
+        "best_model": "XGBoost",
+        "all_metrics": {
+            "XGBoost": {
+                "MAE":  round(float(mean_absolute_error(y_test, y_pred)), 4),
+                "RMSE": round(float(np.sqrt(mean_squared_error(y_test, y_pred))), 4),
+                "R2":   round(float(r2_score(y_test, y_pred)), 4),
+            }
+        },
+    }
+    with open(METRICS_PATH, "w") as f:
+        json.dump(metrics, f, indent=4)
+
+    return pipeline
+
+
+@st.cache_resource(show_spinner="⚙️ Loading model... (first run may take ~30 seconds)")
 def load_model():
-    """Load the trained model pipeline from disk."""
-    if not os.path.exists(MODEL_PATH):
-        return None
-    return joblib.load(MODEL_PATH)
+    """Load the saved model, or train a fresh one if incompatible/missing."""
+    if os.path.exists(MODEL_PATH):
+        try:
+            model = joblib.load(MODEL_PATH)
+            # Quick sanity-check predict to catch version mismatch
+            test_df = pd.DataFrame(
+                [[3.87, 28.0, 5.4, 1.1, 1425.0, 3.07, 35.6, -119.6]],
+                columns=FEATURE_NAMES,
+            )
+            model.predict(test_df)
+            return model
+        except Exception:
+            pass  # Fall through and retrain
+    return _train_fresh_model()
 
 
 @st.cache_data
@@ -265,13 +325,6 @@ def render_sidebar():
 
 def render_prediction_tab(model, inputs, predict_clicked):
     st.markdown("### 🔮 House Price Prediction")
-
-    if model is None:
-        st.warning(
-            "⚠️ Trained model not found. Please run `python train.py` first to generate the model.",
-            icon="⚠️",
-        )
-        return
 
     feature_values = [inputs[f] for f in FEATURE_NAMES]
 
