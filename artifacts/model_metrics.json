@@ -1,0 +1,35 @@
+{
+    "best_model": "XGBoost",
+    "all_metrics": {
+        "Linear Regression": {
+            "MAE": 0.5332,
+            "RMSE": 0.7456,
+            "R2": 0.5758
+        },
+        "Ridge Regression": {
+            "MAE": 0.5332,
+            "RMSE": 0.7456,
+            "R2": 0.5758
+        },
+        "Decision Tree": {
+            "MAE": 0.4539,
+            "RMSE": 0.7028,
+            "R2": 0.623
+        },
+        "Random Forest": {
+            "MAE": 0.3274,
+            "RMSE": 0.5051,
+            "R2": 0.8053
+        },
+        "Gradient Boosting": {
+            "MAE": 0.3717,
+            "RMSE": 0.5422,
+            "R2": 0.7756
+        },
+        "XGBoost": {
+            "MAE": 0.3096,
+            "RMSE": 0.4718,
+            "R2": 0.8301
+        }
+    }
+}
